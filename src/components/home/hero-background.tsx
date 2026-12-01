@@ -56,17 +56,23 @@ export function HeroBackground() {
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      {/* Footage sits at the very back, dimmed to roughly a third. Any more and
-          it competes with the headline; any less and it may as well not be
-          there. */}
-      <div className="absolute inset-0 opacity-30">
+      {/* Footage sits at the very back, carrying the hero rather than hinting
+          at it: at half strength you can read it as real footage, and the scrim
+          below keeps the headline off it.
+
+          Light mode blends on luminosity instead of compositing normally. The
+          clips are bright glyphs and LEDs on near-black; dropped onto a
+          near-white page as-is they read as a dirty colour cast, while
+          luminosity keeps their shape and borrows the page's own hue, so the
+          hero stays light and the footage still reads. */}
+      <div className="absolute inset-0 opacity-35 [mix-blend-mode:luminosity] dark:opacity-50 dark:[mix-blend-mode:normal]">
         <HeroVideo />
       </div>
 
       {/* Scrim. Two passes: a vertical wash that ties the footage into the page
           background at the top and bottom seams, and an ellipse that clears a
           darker pocket behind the headline so the type keeps its contrast
-          wherever the mesh happens to be bright. */}
+          wherever the drawn clip happens to be bright. */}
       <div
         className="absolute inset-0"
         style={{
@@ -78,16 +84,18 @@ export function HeroBackground() {
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(60% 55% at 50% 45%, var(--background) 0%, transparent 100%)',
-          opacity: 0.8,
+            'radial-gradient(72% 62% at 50% 46%, var(--background) 0%, var(--background) 18%, transparent 100%)',
+          opacity: 0.95,
         }}
       />
 
+      {/* The cyan wash the footage replaced, kept at a trace so the brand colour
+          still touches the hero on clips that have none of it. */}
       <div
         className="absolute inset-0"
         style={{
           background: 'radial-gradient(48rem circle at 50% 38%, var(--grad-a) 0%, transparent 65%)',
-          opacity: 0.14,
+          opacity: 0.1,
         }}
       />
       {!reduceForEntrance && (

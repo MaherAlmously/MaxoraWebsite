@@ -39,30 +39,51 @@ All four retrieved 2026-11-24.
 
 ## Hero footage
 
-| File | Used for | Source | Creator | Spec | Size |
-|---|---|---|---|---|---|
-| `public/video/hero-network.mp4` | Homepage hero backdrop | [pexels.com/video/3129671](https://www.pexels.com/video/digital-projection-of-abstract-geometrical-lines-3129671/) | Pressmaster | 1600×900, H.264, 40s, silent | 1.3 MB |
-| `public/video/hero-network-poster.jpg` | Poster frame for the above | frame extracted from the same clip | Pressmaster | 1600×900 | 65 KB |
+The homepage hero draws one clip at random on every page load, out of the seven below. All seven
+are 1600x900, H.264, silent, and dark with a bright subject, so the headline sits on the same
+tonal ground whichever one comes up. Only the clip that is drawn gets downloaded.
 
-Retrieved 2026-11-24. An abstract teal network mesh — chosen because its cyan sits almost
-exactly on the brand's `--grad-a`, so it reads as part of the identity rather than stock footage
-dropped behind the headline. The orange and monochrome variants of the same clip were rejected
-for clashing with the palette.
+| File | Source | Creator | Length | Size |
+|---|---|---|---|---|
+| `hero-terminal.mp4` | [pexels.com/video/6804117](https://www.pexels.com/video/a-computer-code-running-on-screen-6804117/) | cottonbro studio | 12s | 504 KB |
+| `hero-code-editor.mp4` | [pexels.com/video/6804121](https://www.pexels.com/video/running-codes-on-a-computer-6804121/) | cottonbro studio | 8s | 939 KB |
+| `hero-code-typing.mp4` | [pexels.com/video/11274330](https://www.pexels.com/video/close-up-on-coding-on-laptop-screen-11274330/) | Raddy | 12s | 422 KB |
+| `hero-network-mesh.mp4` | [pexels.com/video/3129671](https://www.pexels.com/video/digital-projection-of-abstract-geometrical-lines-3129671/) | Pressmaster | 14s | 590 KB |
+| `hero-network-nodes.mp4` | [pexels.com/video/30308684](https://www.pexels.com/video/futuristic-3d-network-animation-30308684/) | Nico Tographe | 10s | 766 KB |
+| `hero-processor.mp4` | [pexels.com/video/7141174](https://www.pexels.com/video/close-up-shot-of-a-electronic-processor-7141174/) | MrColo | 12s | 587 KB |
+| `hero-server.mp4` | [pexels.com/video/7140931](https://www.pexels.com/video/close-up-shot-of-a-electronic-device-7140931/) | MrColo | 9s | 229 KB |
 
-Re-encoded from the 2560×1440 source with:
+Each clip ships with a `-poster.jpg` beside it, 44 to 141 KB, a frame pulled from the encoded
+clip itself rather than from the source.
+
+Retrieved 2026-11-30, except `hero-network-mesh.mp4`, which has been in the repo since
+2026-11-24. The set is deliberately split across software (a terminal running a build, two
+editors mid-keystroke), abstract network and AI visuals, and hardware, so the pool does not read
+as one stock shoot. Candidates were rejected for being bright-screen rather than dark, for
+sitting warm against the brand's cyan, or for being near duplicates of a clip already picked.
+
+Code editors and terminals are visible in three of the clips, and package names and a CDN host
+can be read in them. They are incidental to the shot rather than its subject, so the "no implied
+endorsement" term still holds.
+
+Re-encoded from the 4K and 1440p sources with:
 
 ```
-ffmpeg -i src.mp4 -an -vf "scale=1600:900:flags=lanczos" \
-  -c:v libx264 -profile:v high -preset slow -crf 34 \
-  -pix_fmt yuv420p -movflags +faststart hero-network.mp4
+ffmpeg -ss <in> -t <len> -i src.mp4 -an -r 24   -vf "scale=1600:900:force_original_aspect_ratio=increase,crop=1600:900"   -c:v libx264 -profile:v high -preset slow -crf 33   -pix_fmt yuv420p -movflags +faststart hero-<name>.mp4
+ffmpeg -ss <t> -i hero-<name>.mp4 -frames:v 1 -q:v 5 hero-<name>-poster.jpg
 ```
 
-20.7 MB → 1.3 MB. CRF is deliberately high: the clip renders at 30% opacity behind two scrim
-layers, so compression artefacts are not visible. Audio is stripped — there was none to keep.
+The trim window per clip was chosen to land on footage that is in focus and moving. CRF is
+deliberately high: the clip renders at half opacity behind two scrim layers, so compression
+artefacts are not visible. Audio is stripped, there was none to keep. Three clips needed more:
+`hero-code-typing.mp4` is cropped to the laptop screen so the bright room behind it stays out,
+`hero-code-editor.mp4` is denoised and encoded at CRF 38 because dense text plus grain is
+expensive to compress, and `hero-network-nodes.mp4` is darkened and desaturated to sit with the
+rest.
 
-`HeroVideo` only mounts the `<video>` in dark mode, with motion allowed, and off Save-Data; the
-poster frame covers every other case and the clip is never fetched. See the comments in
-`src/components/home/hero-video.tsx` for why.
+`HeroVideo` mounts the `<video>` only with motion allowed and off Save-Data; the poster frame
+covers every other case and the clip is never fetched. See the comments in
+`src/components/home/hero-video.tsx` for why the draw happens after mount.
 
 ## Existing assets (not third-party stock)
 
