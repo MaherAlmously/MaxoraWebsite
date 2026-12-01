@@ -46,7 +46,13 @@ and dark with a bright subject, so the headline sits on the same tonal ground th
 
 Clips are fetched one at a time, about three seconds before each is needed, so a visitor who
 leaves immediately pays for one clip. A full cycle of all eleven runs a little under two minutes
-and costs roughly 5.3 MB.
+and costs roughly 5.3 MB. The rotation stops the moment the hero scrolls out of view or the tab
+goes to the background, and fetches nothing while it is stopped, so only someone actually
+watching the hero pays for more than the first clip.
+
+These files are the heaviest thing the site serves, so `next.config.ts` caches `/video/*` for a
+year as `immutable`. The names are not content-hashed: a changed clip has to ship under a new
+filename, or caches will keep serving the old one.
 
 | File | Source | Creator | Length | Size |
 |---|---|---|---|---|

@@ -116,8 +116,15 @@ export function HeroVideo() {
   const [pending, setPending] = useState<number | null>(null);
   const [firstFrame, setFirstFrame] = useState(false);
 
+  // False once the hero is scrolled past or the tab goes to the background.
+  // A rotation nobody can see still downloads a clip a minute, which is the
+  // single cheapest thing to stop: most visitors scroll off the hero within
+  // seconds and never look at it again.
+  const [watching, setWatching] = useState(true);
+
   const stepRef = useRef(0);
   const swappingRef = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
 
   useEffect(() => {
@@ -127,6 +134,37 @@ export function HeroVideo() {
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (conn?.saveData) setSaveData(true);
   }, []);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const onVisibility = () => setWatching(!document.hidden);
+    const observer = new IntersectionObserver(
+      ([entry]) => setWatching(entry.isIntersecting && !document.hidden),
+      // Any sliver on screen counts; this is about the hero being gone, not
+      // about how much of it shows.
+      { threshold: 0 },
+    );
+    observer.observe(el);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [order]);
+
+  // Pause where it stands when the hero leaves, pick up again when it returns.
+  useEffect(() => {
+    videoRefs.current.forEach((el) => {
+      if (!el) return;
+      if (watching) {
+        const attempt = el.play();
+        if (attempt) attempt.catch(() => {});
+      } else {
+        el.pause();
+      }
+    });
+  }, [watching, layers]);
 
   const motionOk = order !== null && !reduceMotion && !saveData;
 
@@ -159,7 +197,8 @@ export function HeroVideo() {
       if (!el || !Number.isFinite(el.duration)) return;
       const remaining = el.duration - el.currentTime;
 
-      if (remaining <= PRELOAD_S && layers[1 - slot] === null) {
+      // Never pull the next clip down for a hero that is off screen.
+      if (remaining <= PRELOAD_S && watching && layers[1 - slot] === null) {
         const next = order[(stepRef.current + 1) % order.length];
         setPending(1 - slot);
         setLayers((prev) => {
@@ -175,7 +214,7 @@ export function HeroVideo() {
       // frozen on its last frame for the tail of the dissolve.
       if (remaining <= FADE_MS / 1000 + 0.4 && layers[1 - slot] !== null) handOver(slot);
     },
-    [active, handOver, layers, order],
+    [active, handOver, layers, order, watching],
   );
 
   // Backstop: if the next clip was not ready in time, the current one runs out.
@@ -198,7 +237,7 @@ export function HeroVideo() {
   if (!order) return null;
 
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <div ref={rootRef} className="absolute inset-0 overflow-hidden">
       {/* eslint-disable-next-line @next/next/no-img-element -- next/image would
           add a second decode for a frame the <video> already carries, and this
           is a pure decorative backdrop with a known intrinsic size. */}
