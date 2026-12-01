@@ -1,72 +1,168 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 
 type Clip = { src: string; poster: string };
 
 /**
- * The pool the hero draws from. Every clip is 1600x900, silent, and dark with
- * a bright subject, so whichever one comes up the headline sits on roughly the
- * same tonal ground. Sources and licensing are recorded in IMAGE_SOURCES.md.
+ * The pool the hero rotates through. Every clip is 1600x900, silent, and dark
+ * with a bright subject, so the headline sits on roughly the same tonal ground
+ * whichever one is playing. Sources and licensing are in IMAGE_SOURCES.md.
  */
 const CLIPS: Clip[] = [
   { src: '/video/hero-terminal.mp4', poster: '/video/hero-terminal-poster.jpg' },
   { src: '/video/hero-code-editor.mp4', poster: '/video/hero-code-editor-poster.jpg' },
   { src: '/video/hero-code-typing.mp4', poster: '/video/hero-code-typing-poster.jpg' },
+  { src: '/video/hero-code-js.mp4', poster: '/video/hero-code-js-poster.jpg' },
+  { src: '/video/hero-workspace.mp4', poster: '/video/hero-workspace-poster.jpg' },
   { src: '/video/hero-network-mesh.mp4', poster: '/video/hero-network-mesh-poster.jpg' },
   { src: '/video/hero-network-nodes.mp4', poster: '/video/hero-network-nodes-poster.jpg' },
   { src: '/video/hero-processor.mp4', poster: '/video/hero-processor-poster.jpg' },
   { src: '/video/hero-server.mp4', poster: '/video/hero-server-poster.jpg' },
+  { src: '/video/hero-cpu.mp4', poster: '/video/hero-cpu-poster.jpg' },
+  { src: '/video/hero-cables.mp4', poster: '/video/hero-cables-poster.jpg' },
 ];
 
+/** Crossfade length, and how early the outgoing clip starts handing over. */
+const FADE_MS = 1400;
+/** How long before the end the next clip is mounted and started. */
+const PRELOAD_S = 3;
+
+/** Fisher-Yates, so each visit walks the pool in its own order with no repeats. */
+function shuffled<T>(items: T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /**
- * Ambient footage behind the hero headline: one clip out of `CLIPS`, drawn at
- * random on every visit.
+ * Ambient footage behind the hero headline. Plays a clip end to end, dissolves
+ * into the next one, and keeps going for as long as the page is open, in an
+ * order shuffled per visit.
  *
- * The draw has to happen after mount, never during render. Every page here is
- * statically generated, so a clip chosen while rendering would be whichever one
- * came up on the build machine, baked into the HTML forever - and it would not
- * match what the client then picked, which is a hydration mismatch. Nothing is
- * rendered until the draw lands; the layer is decorative and sits behind two
- * scrims, so arriving a frame late costs nothing.
+ * Two <video> layers alternate. The next clip is mounted and already playing
+ * underneath at zero opacity before the current one runs out, so the handover
+ * is a pure opacity dissolve with no stall on the seam. Three details make it
+ * pass unnoticed:
  *
- * The poster is the base layer: a failed load and `prefers-reduced-motion` both
- * end on a still frame of the same clip. The <video> only mounts when motion is
- * welcome, so the download never happens for people who asked not to see
- * animation - pausing it after the fact would still have cost them the bytes.
+ * - The swap is armed shortly *before* the end, not on `ended`. Swapping on
+ *   `ended` would hold the last frame frozen for the length of the fade.
+ * - Only the incoming layer animates, on top, from 0 to 1. The outgoing one
+ *   stays fully opaque underneath until it is dropped. Fading both at once
+ *   would let the page background show through the middle of the dissolve and
+ *   read as a dip.
+ * - The outgoing layer is released a beat after the fade, never during it; a
+ *   src swap mid-dissolve would blank it.
+ *
+ * Nothing renders until the first draw lands, after mount. Every page here is
+ * statically generated, so a clip chosen during render would be whichever one
+ * came up on the build machine, baked into the HTML, and would not match what
+ * the client picked, which is a hydration mismatch. The layer is decorative and
+ * sits behind two scrims, so arriving a frame late costs nothing.
+ *
+ * Under `prefers-reduced-motion` or Save-Data no <video> is mounted at all:
+ * nothing rotates, the poster frame stands in, and the clips are never
+ * downloaded.
  *
  * Everything is scrimmed in `HeroBackground`; this component only supplies the
  * imagery.
  */
 export function HeroVideo() {
   const reduceMotion = useReducedMotion();
-  const [clip, setClip] = useState<Clip | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [order, setOrder] = useState<Clip[] | null>(null);
   const [saveData, setSaveData] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  // What each layer holds. The slot not in play is null between handovers, so
+  // a clip is never fetched before it is nearly needed.
+  const [layers, setLayers] = useState<[Clip | null, Clip | null]>([null, null]);
+  const [active, setActive] = useState(0);
+  // The slot that is warming up out of sight. The only one held at zero opacity.
+  const [pending, setPending] = useState<number | null>(null);
+  const [firstFrame, setFirstFrame] = useState(false);
+
+  const stepRef = useRef(0);
+  const swappingRef = useRef(false);
+  const videoRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
 
   useEffect(() => {
-    setClip(CLIPS[Math.floor(Math.random() * CLIPS.length)]);
-    // Decorative, and up to a megabyte of it. Skip the download entirely for
-    // anyone on an explicitly metered connection.
+    const picks = shuffled(CLIPS);
+    setOrder(picks);
+    setLayers([picks[0], null]);
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (conn?.saveData) setSaveData(true);
   }, []);
 
-  const wantsVideo = clip !== null && !reduceMotion && !saveData;
+  const motionOk = order !== null && !reduceMotion && !saveData;
 
-  useEffect(() => {
-    if (!wantsVideo) return;
-    const el = videoRef.current;
-    if (!el) return;
-    // Autoplay can still be refused (iOS low-power mode, data saver). If it is,
-    // we simply never fade the poster out.
-    const attempt = el.play();
-    if (attempt) attempt.then(() => setPlaying(true)).catch(() => setPlaying(false));
-  }, [wantsVideo, clip]);
+  const release = useCallback((slot: number) => {
+    window.setTimeout(() => {
+      setLayers((prev) => {
+        const copy: [Clip | null, Clip | null] = [...prev];
+        copy[slot] = null;
+        return copy;
+      });
+      swappingRef.current = false;
+    }, FADE_MS + 150);
+  }, []);
 
-  if (!clip) return null;
+  const handOver = useCallback(
+    (from: number) => {
+      swappingRef.current = true;
+      stepRef.current += 1;
+      setPending(null);
+      setActive(1 - from);
+      release(from);
+    },
+    [release],
+  );
+
+  const handleTimeUpdate = useCallback(
+    (slot: number) => {
+      if (slot !== active || !order || swappingRef.current) return;
+      const el = videoRefs.current[slot];
+      if (!el || !Number.isFinite(el.duration)) return;
+      const remaining = el.duration - el.currentTime;
+
+      if (remaining <= PRELOAD_S && layers[1 - slot] === null) {
+        const next = order[(stepRef.current + 1) % order.length];
+        setPending(1 - slot);
+        setLayers((prev) => {
+          const copy: [Clip | null, Clip | null] = [...prev];
+          copy[1 - slot] = next;
+          return copy;
+        });
+        return;
+      }
+
+      // A little earlier than the fade is long: `timeupdate` only fires about
+      // four times a second, and starting late would leave the outgoing clip
+      // frozen on its last frame for the tail of the dissolve.
+      if (remaining <= FADE_MS / 1000 + 0.4 && layers[1 - slot] !== null) handOver(slot);
+    },
+    [active, handOver, layers, order],
+  );
+
+  // Backstop: if the next clip was not ready in time, the current one runs out.
+  // Hand over the moment it does rather than sit on a frozen frame.
+  const handleEnded = useCallback(
+    (slot: number) => {
+      if (slot !== active || swappingRef.current || layers[1 - slot] === null) return;
+      handOver(slot);
+    },
+    [active, handOver, layers],
+  );
+
+  // Autoplay can still be refused (iOS low power mode, data saver). If it is,
+  // the poster stays up and nothing rotates.
+  const play = useCallback((slot: number) => {
+    const attempt = videoRefs.current[slot]?.play();
+    if (attempt) attempt.catch(() => {});
+  }, []);
+
+  if (!order) return null;
 
   return (
     <div className="absolute inset-0 overflow-hidden">
@@ -74,29 +170,50 @@ export function HeroVideo() {
           add a second decode for a frame the <video> already carries, and this
           is a pure decorative backdrop with a known intrinsic size. */}
       <img
-        src={clip.poster}
+        src={order[0].poster}
         alt=""
         aria-hidden
-        className="absolute inset-0 size-full object-cover object-[50%_42%] transition-opacity duration-700 [transition-timing-function:var(--ease-out-expo)] starting:opacity-0 sm:object-center"
+        className={`absolute inset-0 size-full object-cover object-[50%_42%] transition-opacity duration-1000 [transition-timing-function:var(--ease-out-expo)] sm:object-center ${
+          firstFrame ? 'opacity-0' : 'opacity-100'
+        }`}
       />
 
-      {wantsVideo && (
-        <video
-          ref={videoRef}
-          className={`absolute inset-0 size-full object-cover object-[50%_42%] transition-opacity duration-1000 [transition-timing-function:var(--ease-out-expo)] sm:object-center ${
-            playing ? 'opacity-100' : 'opacity-0'
-          }`}
-          src={clip.src}
-          poster={clip.poster}
-          muted
-          loop
-          playsInline
-          autoPlay
-          preload="metadata"
-          aria-hidden
-          tabIndex={-1}
-        />
-      )}
+      {motionOk &&
+        layers.map((clip, slot) =>
+          clip ? (
+            <video
+              key={clip.src}
+              ref={(el) => {
+                // React applies `muted` as a property after insertion, which
+                // can lose the race with the browser's autoplay check and get
+                // the clip refused for having sound it does not have. Setting
+                // it here lands before the element is live.
+                if (el) el.muted = true;
+                videoRefs.current[slot] = el;
+              }}
+              className={`absolute inset-0 size-full object-cover object-[50%_42%] transition-opacity sm:object-center ${
+                slot === pending ? 'opacity-0' : 'opacity-100'
+              }`}
+              style={{
+                zIndex: slot === active ? 2 : 1,
+                transitionDuration: `${FADE_MS}ms`,
+                transitionTimingFunction: 'linear',
+              }}
+              src={clip.src}
+              poster={clip.poster}
+              muted
+              playsInline
+              autoPlay
+              preload="auto"
+              aria-hidden
+              tabIndex={-1}
+              onLoadedData={() => play(slot)}
+              onPlaying={() => slot === active && setFirstFrame(true)}
+              onTimeUpdate={() => handleTimeUpdate(slot)}
+              onEnded={() => handleEnded(slot)}
+            />
+          ) : null,
+        )}
     </div>
   );
 }
