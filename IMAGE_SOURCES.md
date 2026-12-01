@@ -84,7 +84,7 @@ ffmpeg -ss <t> -i hero-<name>.mp4 -frames:v 1 -q:v 5 hero-<name>-poster.jpg
 ```
 
 The trim window per clip was chosen to land on footage that is in focus and moving. CRF is
-deliberately high: the clip renders at half opacity behind two scrim layers, so compression
+deliberately high: the clip renders at half to two thirds opacity behind two scrim layers, so
 artefacts are not visible. Audio is stripped, there was none to keep. Four clips needed more:
 `hero-code-typing.mp4` and `hero-code-js.mp4` are cropped to the laptop screen so the bright room
 behind it stays out, `hero-workspace.mp4` is a horizontal band cropped out of a vertical source,

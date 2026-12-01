@@ -29,6 +29,9 @@ const FADE_MS = 1400;
 /** How long before the end the next clip is mounted and started. */
 const PRELOAD_S = 3;
 
+/** Remembers which clip opened last time, so the next visit opens on another. */
+const LAST_OPENER_KEY = 'maxora-hero-opener';
+
 /** Fisher-Yates, so each visit walks the pool in its own order with no repeats. */
 function shuffled<T>(items: T[]): T[] {
   const out = [...items];
@@ -37,6 +40,36 @@ function shuffled<T>(items: T[]): T[] {
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
+}
+
+/**
+ * A shuffled run that never opens on the clip the last one opened with.
+ *
+ * Shuffling alone already varies the opener, but a fair draw out of eleven
+ * still repeats about one refresh in eleven, which is exactly often enough to
+ * look broken. Remembering the previous opener and swapping it out of first
+ * place makes a repeat impossible; the clip stays in the run, just not first.
+ * Storage is best-effort - private mode throws, and a random order is a fine
+ * answer when it does.
+ */
+function runOrder(): Clip[] {
+  const picks = shuffled(CLIPS);
+  let previous: string | null = null;
+  try {
+    previous = window.localStorage.getItem(LAST_OPENER_KEY);
+  } catch {
+    previous = null;
+  }
+  if (previous && picks.length > 1 && picks[0].src === previous) {
+    const swap = 1 + Math.floor(Math.random() * (picks.length - 1));
+    [picks[0], picks[swap]] = [picks[swap], picks[0]];
+  }
+  try {
+    window.localStorage.setItem(LAST_OPENER_KEY, picks[0].src);
+  } catch {
+    // Nothing to do: the next visit just draws freely.
+  }
+  return picks;
 }
 
 /**
@@ -88,7 +121,7 @@ export function HeroVideo() {
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
 
   useEffect(() => {
-    const picks = shuffled(CLIPS);
+    const picks = runOrder();
     setOrder(picks);
     setLayers([picks[0], null]);
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;

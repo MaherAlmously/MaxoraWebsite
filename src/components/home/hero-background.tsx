@@ -57,15 +57,14 @@ export function HeroBackground() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
       {/* Footage sits at the very back, carrying the hero rather than hinting
-          at it: at half strength you can read it as real footage, and the scrim
-          below keeps the headline off it.
+          at it: you are meant to read it as real footage, and the scrim below
+          keeps the headline off it.
 
-          Light mode blends on luminosity instead of compositing normally. The
-          clips are bright glyphs and LEDs on near-black; dropped onto a
-          near-white page as-is they read as a dirty colour cast, while
-          luminosity keeps their shape and borrows the page's own hue, so the
-          hero stays light and the footage still reads. */}
-      <div className="absolute inset-0 opacity-35 [mix-blend-mode:luminosity] dark:opacity-50 dark:[mix-blend-mode:normal]">
+          Light mode runs it harder than dark. The clips are bright subjects on
+          near-black, so against a near-white page they lose far more of
+          themselves than they do against a dark one; matching dark mode's
+          number there leaves nothing visible. */}
+      <div className="absolute inset-0 opacity-65 dark:opacity-50">
         <HeroVideo />
       </div>
 
@@ -80,12 +79,13 @@ export function HeroBackground() {
             'linear-gradient(to bottom, var(--background) 0%, transparent 28%, transparent 62%, var(--background) 100%)',
         }}
       />
+      {/* Lighter in light mode: the footage is already giving up more of itself
+          there, so the pocket only has to hold the type, not bury the clip. */}
       <div
-        className="absolute inset-0"
+        className="absolute inset-0 opacity-[0.88] dark:opacity-95"
         style={{
           background:
             'radial-gradient(72% 62% at 50% 46%, var(--background) 0%, var(--background) 18%, transparent 100%)',
-          opacity: 0.95,
         }}
       />
 
