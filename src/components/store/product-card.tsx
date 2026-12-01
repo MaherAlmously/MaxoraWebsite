@@ -4,15 +4,8 @@ import { useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactP
 import Link from 'next/link';
 import { motion, useSpring, useReducedMotion } from 'motion/react';
 import { ArrowUpRight, Clock, MessageSquare } from 'lucide-react';
-import {
-  productTagLabels,
-  tierPriceLabel,
-  tierListPriceLabel,
-  tierDiscountPercent,
-  type Product,
-} from '@/lib/products';
+import { productTagLabels, tierPriceLabel, type Product } from '@/lib/products';
 import { ServiceArt } from '@/components/store/service-art';
-import { useHydrated } from '@/components/packages/use-hydrated';
 import { Badge } from '@/components/ui/badge';
 import { fireServiceCardConfetti } from '@/lib/confetti';
 import { cn } from '@/lib/utils';
@@ -24,7 +17,6 @@ const tagVariant = {
 } as const;
 
 export function ProductCard({ product }: { product: Product }) {
-  const hydrated = useHydrated();
   const featured = product.tags?.includes('best-seller') ?? false;
   const cardRef = useRef<HTMLAnchorElement>(null);
   const reduce = useReducedMotion();
@@ -102,34 +94,17 @@ export function ProductCard({ product }: { product: Product }) {
           </p>
         ) : (
           <ul className="mt-3 space-y-1.5 sm:mt-4">
-            {product.tiers.map((tier) => {
-              // Resolved post-hydration only: a sale evaluated during render
-              // would be frozen at build time on this statically-generated page.
-              const discount = hydrated ? tierDiscountPercent(tier) : null;
-              return (
-                <li
-                  key={tier.id}
-                  className="flex items-center justify-between gap-1 rounded-md bg-secondary/50 px-2 py-1.5 text-xs sm:px-3 sm:text-sm"
-                >
-                  <span className="text-muted-foreground">{tier.name}</span>
-                  <span className="flex items-center gap-1.5 whitespace-nowrap">
-                    {discount !== null && (
-                      <>
-                        <span className="text-muted-foreground/70 line-through tabular-nums">
-                          {tierListPriceLabel(tier)}
-                        </span>
-                        <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
-                          {discount}% OFF
-                        </Badge>
-                      </>
-                    )}
-                    <span className="font-heading font-semibold text-primary tabular-nums">
-                      {hydrated ? tierPriceLabel(tier) : tierListPriceLabel(tier)}
-                    </span>
-                  </span>
-                </li>
-              );
-            })}
+            {product.tiers.map((tier) => (
+              <li
+                key={tier.id}
+                className="flex items-center justify-between gap-1 rounded-md bg-secondary/50 px-2 py-1.5 text-xs sm:px-3 sm:text-sm"
+              >
+                <span className="text-muted-foreground">{tier.name}</span>
+                <span className="font-heading font-semibold text-primary tabular-nums whitespace-nowrap">
+                  {tierPriceLabel(tier)}
+                </span>
+              </li>
+            ))}
           </ul>
         )}
       </div>

@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { effectiveTierPrice, getTier, type Billing } from '@/lib/products';
+import { getTier, type Billing } from '@/lib/products';
 
 export type CartItem = {
   productSlug: string;
@@ -107,7 +107,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             {
               ...item,
               tierName: tier.name,
-              unitPriceCents: effectiveTierPrice(tier),
+              unitPriceCents: tier.listPriceCents,
               billing: tier.billing,
               termMonths: tier.termMonths,
             },

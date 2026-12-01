@@ -18,9 +18,6 @@ part of the main navigation anymore.
   (mobile, desktop, and cross-platform), and website/application
   maintenance packages, each with its own page and a contact form tied
   to it.
-- **Time-boxed promotions**, driven by `src/lib/promo.ts`: an in-flow
-  banner, a dismissible popup, and a landing page (`/black-friday`) that
-  all hide themselves once the campaign window closes.
 - **Work page**, `/portfolio`: real projects shown as problem, what was
   built, and result.
 - **Legacy store**, `/store`: the old service catalog with guest checkout,

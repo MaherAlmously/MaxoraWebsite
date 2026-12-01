@@ -3,14 +3,7 @@
 import Image from 'next/image';
 import { Check, Loader2, ShoppingCart } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-  effectiveTierPrice,
-  formatPrice,
-  tierDiscountPercent,
-  tierSaleIsLive,
-  type Product,
-  type ProductTier,
-} from '@/lib/products';
+import { formatPrice, type Product, type ProductTier } from '@/lib/products';
 import { useCart } from '@/lib/cart-context';
 import { Button } from '@/components/ui/button';
 import { useHydrated } from '@/components/packages/use-hydrated';
@@ -34,18 +27,9 @@ export function PackageCard({
 }) {
   const { addItem } = useCart();
 
-  // Pages are statically generated, so a sale resolved during render would be
-  // frozen at build time. Resolve it after mount instead: the server still has
-  // the final say at checkout, but the price on screen is never a stale one.
+  // The cart lives in localStorage, so Add to Cart stays disabled until the
+  // client has taken over and the stored cart is readable.
   const hydrated = useHydrated();
-  const now = hydrated ? new Date() : undefined;
-  const onSale = hydrated && tierSaleIsLive(tier, now);
-  // Before hydration this MUST be the list price, not `effectiveTierPrice`:
-  // that helper would default to `new Date()` at build time and freeze a sale
-  // price into the static HTML that outlives the campaign. Showing list first
-  // and correcting downward is the only direction that cannot mislead.
-  const price = hydrated ? effectiveTierPrice(tier, now) : tier.listPriceCents;
-  const discount = hydrated ? tierDiscountPercent(tier, now) : null;
 
   function handleAdd() {
     addItem({
@@ -53,7 +37,7 @@ export function PackageCard({
       productName: product.name,
       tierId: tier.id,
       tierName: tier.name,
-      unitPriceCents: effectiveTierPrice(tier),
+      unitPriceCents: tier.listPriceCents,
       billing: tier.billing,
       termMonths: tier.termMonths,
     });
@@ -82,12 +66,6 @@ export function PackageCard({
             image. Weighted toward the bottom third, where the title sits. */}
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/80 via-35% to-card/5" />
 
-        {onSale && discount !== null && (
-          <span className="bg-bf-crimson text-bf-bone absolute top-3 left-3 rounded-full px-2.5 py-1 text-xs font-semibold tracking-wide shadow-lg shadow-black/30">
-            {discount}% OFF
-          </span>
-        )}
-
         <div className="absolute inset-x-0 bottom-0 p-5">
           <h3 className="font-heading text-xl font-semibold">{tier.name}</h3>
           <p className="mt-1 text-sm text-muted-foreground text-pretty">{blurb}</p>
@@ -95,19 +73,11 @@ export function PackageCard({
       </div>
 
       <div className="flex flex-1 flex-col p-5 pt-4">
-        {/* Fixed height so the post-hydration price swap cannot shift the layout. */}
         <div className="flex min-h-14 flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <span className="font-heading text-4xl font-semibold tabular-nums">
-            {formatPrice(price)}
+            {formatPrice(tier.listPriceCents)}
           </span>
-          {onSale && (
-            <span className="text-lg text-muted-foreground/70 line-through tabular-nums">
-              {formatPrice(tier.listPriceCents)}
-            </span>
-          )}
-          <span className="w-full text-xs text-muted-foreground">
-            {onSale ? 'Black Friday price, one-time' : 'One-time, no subscription'}
-          </span>
+          <span className="w-full text-xs text-muted-foreground">One-time, no subscription</span>
         </div>
 
         <ul className="mt-5 flex-1 space-y-2.5 border-t border-border pt-5">

@@ -13,7 +13,6 @@ const helpOptions = [
   { value: 'web-development', label: 'Web Development' },
   { value: 'app-development', label: 'App Development' },
   { value: 'maintenance-packages', label: 'Website or App Maintenance' },
-  { value: 'black-friday', label: 'Black Friday 50% Off' },
   { value: 'dental-pilot', label: 'Dental Practice Pilot' },
   { value: 'not-sure', label: 'Not Sure' },
 ];

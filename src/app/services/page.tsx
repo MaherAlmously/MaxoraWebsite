@@ -6,7 +6,6 @@ import { ServiceCard } from '@/components/services/service-card';
 import { Process } from '@/components/home/process';
 import { Reveal } from '@/components/reveal';
 import { Button } from '@/components/ui/button';
-import { BlackFridayBanner } from '@/components/promo/black-friday-banner';
 
 export const metadata: Metadata = {
   title: 'Services',
@@ -27,8 +26,6 @@ export default function ServicesPage() {
           running afterwards. Tell us what you need and we&apos;ll scope it before any work starts.
         </p>
       </div>
-
-      <BlackFridayBanner className="max-w-none px-0 pb-0 sm:px-0" />
 
       <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {services.map((service) => (

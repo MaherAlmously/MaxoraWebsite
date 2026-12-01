@@ -1,29 +1,9 @@
-import { BLACK_FRIDAY, isPromoActive, type Promo } from '@/lib/promo';
-
 export type Billing = 'one_time' | 'monthly' | 'daily';
-
-/**
- * A price that only applies while a named campaign is running. Gating on the
- * promo window rather than a hardcoded sale price is what makes the discount
- * expire on its own: once the window closes, every caller reads the list price
- * again with no edit and no deploy.
- */
-export type TierSale = {
-  priceCents: number;
-  /** Must be a key of `promosById` below. */
-  promoId: string;
-};
-
-const promosById: Record<string, Promo> = {
-  [BLACK_FRIDAY.id]: BLACK_FRIDAY,
-};
 
 export type ProductTier = {
   id: string;
   name: string;
-  /** The everyday price. Never charge this directly - use `effectiveTierPrice`. */
   listPriceCents: number;
-  sale?: TierSale;
   billing: Billing;
   /** For monthly plans: committed length of the plan in months. */
   termMonths?: number;
@@ -81,7 +61,6 @@ export const products: Product[] = [
         id: 'informative',
         name: 'Informative',
         listPriceCents: 19900,
-        sale: { priceCents: 9950, promoId: BLACK_FRIDAY.id },
         billing: 'one_time',
         features: [
           'Professional site that presents your business',
@@ -95,7 +74,6 @@ export const products: Product[] = [
         id: 'ecommerce',
         name: 'Ecommerce',
         listPriceCents: 29900,
-        sale: { priceCents: 14950, promoId: BLACK_FRIDAY.id },
         billing: 'one_time',
         features: [
           'Online store with product listings and cart',
@@ -312,7 +290,6 @@ export const products: Product[] = [
         id: 'launch',
         name: 'Launch App',
         listPriceCents: 99900,
-        sale: { priceCents: 49950, promoId: BLACK_FRIDAY.id },
         billing: 'one_time',
         features: [
           'One platform, iOS or Android',
@@ -327,7 +304,6 @@ export const products: Product[] = [
         id: 'scale',
         name: 'Scale App',
         listPriceCents: 149900,
-        sale: { priceCents: 74950, promoId: BLACK_FRIDAY.id },
         billing: 'one_time',
         features: [
           'Both platforms from one codebase',
@@ -415,45 +391,15 @@ const billingSuffix: Record<Billing, string> = {
   daily: '/day',
 };
 
-/** Is this tier's campaign price in effect right now? */
-export function tierSaleIsLive(tier: ProductTier, now: Date = new Date()): boolean {
-  if (!tier.sale) return false;
-  const promo = promosById[tier.sale.promoId];
-  return promo ? isPromoActive(promo, now) : false;
-}
-
-/**
- * The price to charge at this instant. The single source of truth: the package
- * cards, the cart, and `placeOrder` all go through here, so the UI can never
- * advertise a price the server would not honour.
- */
-export function effectiveTierPrice(tier: ProductTier, now: Date = new Date()): number {
-  return tierSaleIsLive(tier, now) ? tier.sale!.priceCents : tier.listPriceCents;
-}
-
 /** "From $99.50" / "$125/mo" style label for cards. */
-export function startingPriceLabel(product: Product, now: Date = new Date()): string {
+export function startingPriceLabel(product: Product): string {
   if (product.quoteOnly || product.tiers.length === 0) return 'Custom quote';
-  const cheapest = [...product.tiers].sort(
-    (a, b) => effectiveTierPrice(a, now) - effectiveTierPrice(b, now),
-  )[0];
-  const base = formatPrice(effectiveTierPrice(cheapest, now));
+  const cheapest = [...product.tiers].sort((a, b) => a.listPriceCents - b.listPriceCents)[0];
+  const base = formatPrice(cheapest.listPriceCents);
   const suffix = billingSuffix[cheapest.billing];
   return suffix ? `From ${base}${suffix}` : `From ${base}`;
 }
 
-export function tierPriceLabel(tier: ProductTier, now: Date = new Date()): string {
-  return `${formatPrice(effectiveTierPrice(tier, now))}${billingSuffix[tier.billing]}`;
-}
-
-export function tierListPriceLabel(tier: ProductTier): string {
+export function tierPriceLabel(tier: ProductTier): string {
   return `${formatPrice(tier.listPriceCents)}${billingSuffix[tier.billing]}`;
-}
-
-/** Whole-percent discount while the sale runs, e.g. 50 for "50% off". Null otherwise. */
-export function tierDiscountPercent(tier: ProductTier, now: Date = new Date()): number | null {
-  if (!tierSaleIsLive(tier, now)) return null;
-  const sale = tier.sale!.priceCents;
-  if (sale >= tier.listPriceCents) return null;
-  return Math.round((1 - sale / tier.listPriceCents) * 100);
 }

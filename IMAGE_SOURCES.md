@@ -68,7 +68,6 @@ poster frame covers every other case and the clip is never fetched. See the comm
 
 | Path | Origin |
 |---|---|
-| `public/promos/black-friday-2026.png` | Maxora's own Black Friday flyer, supplied by the client |
 | `public/logo-mark.png`, `public/maxora-logo.jpg` | Maxora brand marks |
 | `public/clients/*` | Client logos, used with those clients' permission |
 | `public/portfolio/*` | Screenshots of Maxora's own delivered work |

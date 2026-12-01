@@ -8,7 +8,6 @@ import { CartProvider } from '@/lib/cart-context';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
 import { CartDrawer } from '@/components/cart/cart-drawer';
-import { BlackFridayPopup } from '@/components/promo/black-friday-popup';
 import { Toaster } from '@/components/ui/sonner';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
 
@@ -133,7 +132,6 @@ export default function RootLayout({
             <Footer />
           </SmoothScrollProvider>
           <CartDrawer />
-          <BlackFridayPopup />
         </CartProvider>
         <Toaster position="top-center" />
         <MicrosoftClarity />

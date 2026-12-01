@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { sendNotification, sendConfirmation } from '@/lib/resend';
-import { getTier, formatPrice, effectiveTierPrice } from '@/lib/products';
+import { getTier, formatPrice } from '@/lib/products';
 import { getStripeClient } from '@/lib/stripe';
 import { applyPromoToAmount, findPromotionCodeId } from '@/lib/stripe-discount';
 import type Stripe from 'stripe';
@@ -24,7 +24,7 @@ export type CheckoutInput = {
   promoCode?: string;
   items: CheckoutItemInput[];
   /**
-   * Subtotal the customer was shown, so a sale that lapses mid-checkout is
+   * Subtotal the customer was shown, so a catalog price change mid-checkout is
    * caught instead of silently charging more than the Payment Element quoted.
    */
   expectedTotalCents?: number;
@@ -45,8 +45,6 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
   }
 
   // Re-validate every line against the canonical catalog, never trust client prices.
-  // One `now` for the whole order so a sale cannot expire between two lines.
-  const now = new Date();
   const lines = [];
   for (const item of input.items) {
     const tier = getTier(item.productSlug, item.tierId);
@@ -59,13 +57,13 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
       product_name: item.productName,
       tier_id: tier.id,
       tier_name: tier.name,
-      unit_price_cents: effectiveTierPrice(tier, now),
+      unit_price_cents: tier.listPriceCents,
       quantity,
     });
   }
   const totalCents = lines.reduce((n, l) => n + l.unit_price_cents * l.quantity, 0);
 
-  // The customer saw a price before submitting. If campaign pricing changed in
+  // The customer saw a price before submitting. If catalog pricing changed in
   // between, stop rather than charge a total they never agreed to.
   if (input.expectedTotalCents !== undefined && input.expectedTotalCents !== totalCents) {
     return {
